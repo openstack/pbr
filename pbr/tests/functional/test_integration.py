@@ -143,20 +143,20 @@ class TestIntegration(base.BaseTestCase):
 
         with pbr_fixtures.Venv(
             'sdist',
-            modules=['pip', 'wheel', 'setuptools<80', PBRVERSION],
+            modules=['pip', 'wheel', 'build', 'setuptools', PBRVERSION],
             pip_cmd=PIP_CMD,
         ) as venv:
             python = venv.python
             pbr_fixtures.CapturedSubprocess(
                 'sdist',
-                [python, 'setup.py', 'sdist'],
+                [python, '-m', 'build', '-s', '--no-isolation'],
                 cwd=path,
                 test_case=self,
             )
 
         with pbr_fixtures.Venv(
             'tarball',
-            modules=['pip', 'wheel', 'setuptools<80', PBRVERSION],
+            modules=['pip', 'wheel', PBRVERSION],
             pip_cmd=PIP_CMD,
         ) as venv:
             python = venv.python
@@ -171,7 +171,7 @@ class TestIntegration(base.BaseTestCase):
 
         with pbr_fixtures.Venv(
             'install-git',
-            modules=['pip', 'wheel', 'setuptools<80', PBRVERSION],
+            modules=['pip', 'wheel', PBRVERSION],
             pip_cmd=PIP_CMD,
         ) as venv:
             root = venv.path
@@ -190,7 +190,7 @@ class TestIntegration(base.BaseTestCase):
 
         with pbr_fixtures.Venv(
             'install-editable',
-            modules=['pip', 'wheel', 'setuptools<80', PBRVERSION],
+            modules=['pip', 'wheel', PBRVERSION],
             pip_cmd=PIP_CMD,
         ) as venv:
             python = venv.python
