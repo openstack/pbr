@@ -51,16 +51,22 @@ def all_projects():
     for name in PROJECTS:
         name = name.strip()
         short_name = name.split('/')[-1]
-        try:
-            with open(
-                os.path.join(REPODIR, short_name, 'setup.py'), 'rt'
-            ) as f:
+        repo_dir = os.path.join(REPODIR, short_name)
+
+        if os.path.exists(os.path.join(repo_dir, 'setup.py')):
+            with open(os.path.join(repo_dir, 'setup.py'), 'rt') as f:
                 if 'pbr' not in f.read():
                     continue
-        except IOError:
+        elif os.path.exists(os.path.join(repo_dir, 'pyproject.toml')):
+            with open(os.path.join(repo_dir, 'pyproject.toml'), 'rt') as f:
+                if 'pbr' not in f.read():
+                    continue
+        else:
             continue
+
         if short_name in excludes:
             continue
+
         yielded += 1
         yield (short_name, {'name': name, 'short_name': short_name})
 
