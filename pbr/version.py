@@ -459,6 +459,7 @@ class SemanticVersion(object):
 class VersionInfo(object):
 
     def __init__(self, package):
+        # type: (str) -> None
         """Object that understands versioning for a package
 
         :param package: name of the python package, such as glance, or
@@ -470,10 +471,12 @@ class VersionInfo(object):
         self._semantic = None
 
     def __str__(self):
+        # type: () -> str
         """Make the VersionInfo object behave like a string."""
         return self.version_string()
 
     def __repr__(self):
+        # type: () -> str
         """Include the name."""
         return "pbr.version.VersionInfo(%s:%s)" % (
             self.package,
@@ -481,6 +484,7 @@ class VersionInfo(object):
         )
 
     def release_string(self):
+        # type: () -> str
         """Return the full version of the package.
 
         This including suffixes indicating VCS status.
@@ -488,6 +492,7 @@ class VersionInfo(object):
         return self.semantic_version().release_string()
 
     def semantic_version(self):
+        # type: () -> SemanticVersion
         """Return the SemanticVersion object for this version."""
         if self._semantic is not None:
             return self._semantic
@@ -507,6 +512,7 @@ class VersionInfo(object):
         return self._semantic
 
     def version_string(self):
+        # type: () -> str
         """Return the short version minus any alpha/beta tags."""
         return self.semantic_version().brief_string()
 
@@ -515,6 +521,7 @@ class VersionInfo(object):
     version_string_with_vcs = release_string
 
     def cached_version_string(self, prefix=""):
+        # type: (str) -> str
         """Return a cached version string.
 
         This will return a cached version string if one is already cached,

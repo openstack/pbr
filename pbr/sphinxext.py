@@ -23,6 +23,12 @@ from sphinx.util import logging
 from pbr._compat.five import configparser
 import pbr.version
 
+if False:
+    # typing imports
+    from typing import Any  # noqa: F401
+
+    import sphinx.application  # noqa: F401
+
 _project = None
 logger = logging.getLogger(__name__)
 
@@ -97,6 +103,7 @@ def _builder_inited(app):
 
 
 def setup(app):
+    # type: (sphinx.application.Sphinx) -> dict[str, Any]
     app.connect('builder-inited', _builder_inited)
     return {
         'parallel_read_safe': True,
