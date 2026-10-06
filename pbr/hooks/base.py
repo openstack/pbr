@@ -19,7 +19,7 @@ from __future__ import print_function
 
 class BaseConfig(object):
 
-    section = None
+    section = None  # type: str | None
 
     def __init__(self, config):
         self._global_config = config

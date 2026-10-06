@@ -29,7 +29,7 @@ import re
 import sys
 import warnings
 
-from distutils import log
+from distutils import log  # type: ignore[attr-defined]
 
 from pbr._compat.five import urlparse
 import pbr._compat.packaging

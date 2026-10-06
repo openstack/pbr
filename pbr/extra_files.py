@@ -19,7 +19,7 @@ from __future__ import print_function
 from distutils import errors
 import os
 
-_extra_files = []
+_extra_files = []  # type: list[str]
 
 
 def get_extra_files():
