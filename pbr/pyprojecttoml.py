@@ -61,8 +61,14 @@ def pbr(dist):
     meta = config.get('metadata', {})
     if 'version' in meta and 'version' in dynamic:
         dist.metadata.version = meta['version']
+
     if 'requires_dist' in meta and 'dependencies' in dynamic:
         dist.install_requires = split_multiline(meta['requires_dist'])
+
+    if 'egg_info' not in dist.cmdclass:
+        from pbr._compat.commands import LocalEggInfo
+
+        dist.cmdclass['egg_info'] = LocalEggInfo
 
     if 'sdist' not in dist.cmdclass:
         from pbr._compat.commands import LocalSDist

@@ -38,7 +38,12 @@
 # INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
 # BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
 
+import glob
+import os
+import sys
+import tarfile
 import textwrap
+import zipfile
 
 from pbr.tests import fixtures as pbr_fixtures
 from pbr.tests.functional import base
@@ -47,7 +52,7 @@ from pbr.tests.functional import base
 class TestPEP517Support(base.BaseTestCase):
     def test_pep_517_support(self):
         # Note that the current PBR PEP517 entrypoints rely on a valid
-        # PBR setup.py existing.
+        # PBR setup.py existing on Python < 3.11.
         pkgs = {
             'test_pep517': {
                 'requirements.txt': textwrap.dedent(
@@ -113,4 +118,69 @@ class TestPEP517Support(base.BaseTestCase):
                 ('-m', 'build', '--no-isolation', '.'),
                 allow_fail=False,
                 cwd=pkg_dir,
+            )
+
+    def test_pep_517_support_pyproject_only(self):
+        if sys.version_info < (3, 11):
+            self.skipTest('pyproject.toml-only builds require Python 3.11+')
+
+        pkgs = {
+            'testpackage': {
+                # we don't want a setup.cfg or setup.py file: this is pure
+                # pyproject.toml
+                'setup.py': None,
+                'setup.cfg': None,
+                'pyproject.toml': textwrap.dedent(
+                    '''\
+                    [build-system]
+                    requires = ["pbr", "setuptools>=64.0.0"]
+                    build-backend = "pbr.build"
+
+                    [project]
+                    name = "testpackage"
+                    version = "1.0.0"
+
+                    [tool.setuptools.packages.find]
+                    include = ["testpackage*"]
+                    '''
+                ),
+                'testpackage/__init__.py': '',
+                'testpackage/defaults.yaml': 'enabled: true\n',
+            },
+        }
+        pkg_dirs = self.useFixture(pbr_fixtures.Packages(pkgs)).package_dirs
+        project_dir = pkg_dirs['testpackage']
+        os.chdir(project_dir)
+        self.assertFalse(os.path.exists('setup.py'))
+        self.assertFalse(os.path.exists('setup.cfg'))
+        # Packages commits the supplied files. Files created afterward
+        # should not be included merely because they share the extension.
+        with open('testpackage/untracked.yaml', 'w') as f:
+            f.write('enabled: false\n')
+
+        # By default, build creates an sdist and then builds a wheel from it.
+        with pbr_fixtures.Venv('PEP517-pyproject-only') as venv:
+            self._run_cmd(
+                venv.python,
+                ('-m', 'build', '--no-isolation', '.'),
+                allow_fail=False,
+                cwd=project_dir,
+            )
+        sdist = glob.glob('dist/*.tar.gz')[0]
+        with tarfile.open(sdist) as archive:
+            self.assertIn(
+                'testpackage-1.0.0/testpackage/defaults.yaml',
+                archive.getnames(),
+            )
+            self.assertNotIn(
+                'testpackage-1.0.0/testpackage/untracked.yaml',
+                archive.getnames(),
+            )
+        wheel = glob.glob('dist/*.whl')[0]
+        with zipfile.ZipFile(wheel) as archive:
+            self.assertIn('testpackage/defaults.yaml', archive.namelist())
+            self.assertNotIn('testpackage/untracked.yaml', archive.namelist())
+            self.assertEqual(
+                b'enabled: true\n',
+                archive.read('testpackage/defaults.yaml'),
             )
