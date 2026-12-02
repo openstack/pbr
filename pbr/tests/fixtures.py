@@ -319,7 +319,8 @@ class Packages(fixtures.Fixture):
 
         :param packages: a dict where the keys are the package name and a
             value that is a second dict that may be empty, containing keys of
-            filenames and a string value of the contents. ::
+            filenames and a string value of the contents. Set ``setup.py`` or
+            ``setup.cfg`` to ``None`` to omit that default file. ::
 
                 {'package-a': {'requirements.txt': 'string', 'setup.cfg': 'string'}
         """
@@ -348,7 +349,8 @@ class Packages(fixtures.Fixture):
                     contents = self.packages[pkg_name].pop(cf)
                 else:
                     contents = self.defaults[cf].format(pkg_name=pkg_name)
-                self._writeFile(pkg_path, cf, contents)
+                if contents is not None:
+                    self._writeFile(pkg_path, cf, contents)
 
             for cf in self.packages[pkg_name]:
                 self._writeFile(pkg_path, cf, self.packages[pkg_name][cf])

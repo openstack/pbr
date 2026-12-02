@@ -1,0 +1,8 @@
+---
+fixes:
+  - |
+    Restored Git-backed source file collection for projects using only
+    ``pyproject.toml`` without ``setup.py`` or ``setup.cfg``. These builds now
+    use pbr's ``egg_info`` command, ensuring that Git-tracked package data is
+    included in source distributions and wheels built from them. Explicit
+    custom ``egg_info`` and ``sdist`` command overrides are preserved.
