@@ -631,7 +631,8 @@ def setup_cfg_to_setup_kwargs(config, script_args=None):
                     # setuptools >= 83 and results in silently dropped
                     # dependencies.
                     extras_key = req_group
-                    requirement = '%s; %s' % (requirement, env_marker)
+                    # URLs require whitespace before the marker separator.
+                    requirement = '%s ; %s' % (requirement, env_marker)
                 else:
                     # For non-wheel builds (sdist, direct install),
                     # evaluate markers locally. sdists always re-create

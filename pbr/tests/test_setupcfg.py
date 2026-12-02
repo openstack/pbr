@@ -18,6 +18,7 @@ from __future__ import print_function
 
 import io
 import os
+import packaging.requirements
 import setuptools
 import tempfile
 import textwrap
@@ -373,17 +374,26 @@ class TestWheelMarkers(base.BaseTestCase):
                 foo
                 bar>=1.0;sys_platform!='win32'
                 baz>=2.0;python_version>='3.6'
+                urlreq @ https://example.com/foo.tar.gz ; python_version>='3.8'
+                extrareq[feature] @ https://example.com/foo.tar.gz ; python_version>='3.8'
+                falsereq @ https://example.com/foo.tar.gz ; python_version<'2'
+                unmarkedreq @ https://example.com/foo.tar.gz
         """
         )
+        expected = [
+            str(packaging.requirements.Requirement(req))
+            for req in config['metadata']['requires_dist'].splitlines()
+            if req.strip()
+        ]
         kwargs = setupcfg.setup_cfg_to_setup_kwargs(
             config, script_args=['bdist_wheel']
         )
-        self.assertIn('foo', kwargs['install_requires'])
-        self.assertIn(
-            "bar>=1.0; sys_platform!='win32'", kwargs['install_requires']
-        )
-        self.assertIn(
-            "baz>=2.0; python_version>='3.6'", kwargs['install_requires']
+        self.assertEqual(
+            expected,
+            [
+                str(packaging.requirements.Requirement(req))
+                for req in kwargs['install_requires']
+            ],
         )
         self.assertEqual({}, kwargs['extras_require'])
 
@@ -405,13 +415,13 @@ class TestWheelMarkers(base.BaseTestCase):
         )
         self.assertIn('bar', kwargs['extras_require']['test'])
         self.assertIn(
-            "foo; python_version=='2.6'", kwargs['extras_require']['test']
+            "foo ; python_version=='2.6'", kwargs['extras_require']['test']
         )
         self.assertIn(
-            "baz<1.6; python_version=='2.6'", kwargs['extras_require']['test']
+            "baz<1.6 ; python_version=='2.6'", kwargs['extras_require']['test']
         )
         self.assertIn(
-            "zaz; python_version>'1.0'", kwargs['extras_require']['test']
+            "zaz ; python_version>'1.0'", kwargs['extras_require']['test']
         )
         self.assertNotIn(
             "test:(python_version=='2.6')", kwargs['extras_require']
@@ -431,7 +441,7 @@ class TestWheelMarkers(base.BaseTestCase):
         for key in kwargs['extras_require']:
             self.assertNotIn(':(', key)
         self.assertIn(
-            "pyroute2>=0.7.3; sys_platform!='win32'",
+            "pyroute2>=0.7.3 ; sys_platform!='win32'",
             kwargs['install_requires'],
         )
 
