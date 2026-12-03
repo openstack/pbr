@@ -248,7 +248,7 @@ class Venv:
         else:
             self.pip_cmd = pip_cmd
 
-    def __enter__(self):
+    def create(self):
         # NOTE: tempfile.TemporaryDirectory is not available on Python 2.7,
         # which we still support, so use mkdtemp + util.rmtree instead.
         self._tmpdir = path = tempfile.mkdtemp()
@@ -279,12 +279,18 @@ class Venv:
                 )
         self.path = path
         self.python = python
-        return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def delete(self):
         del self.path
         del self.python
         util.rmtree(self._tmpdir)
+
+    def __enter__(self):
+        self.create()
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.delete()
         return False
 
 
