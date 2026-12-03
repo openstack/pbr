@@ -467,7 +467,7 @@ class VersionInfo(object):
         """
         self.package = package
         self.version = None
-        self._cached_version = None
+        self._cached_version = None  # type: str | None
         self._semantic = None
 
     def __str__(self):
@@ -507,9 +507,9 @@ class VersionInfo(object):
 
             result_string = packaging.get_version(self.package)
 
-        self._semantic = SemanticVersion.from_pip_string(result_string)
-
-        return self._semantic
+        semantic = SemanticVersion.from_pip_string(result_string)
+        self._semantic = semantic
+        return semantic
 
     def version_string(self):
         # type: () -> str

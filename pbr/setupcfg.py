@@ -67,7 +67,7 @@ import traceback
 import warnings
 
 from distutils import errors
-from distutils import log
+from distutils import log  # type: ignore[attr-defined]
 import setuptools
 from setuptools import dist as st_dist
 from setuptools import extension

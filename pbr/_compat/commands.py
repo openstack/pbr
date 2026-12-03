@@ -17,7 +17,7 @@
 from __future__ import unicode_literals
 
 from distutils.command import install as du_install
-from distutils import log
+from distutils import log  # type: ignore[attr-defined]
 import os
 import sys
 
@@ -306,7 +306,7 @@ class LocalRPMVersion(setuptools.Command):
     __doc__ = """Output the rpm *compatible* version string of this package"""
     description = __doc__
 
-    user_options = []
+    user_options = []  # type: ignore[var-annotated]
     command_name = "rpm_version"
 
     def run(self):
@@ -325,7 +325,7 @@ class LocalDebVersion(setuptools.Command):
     __doc__ = """Output the deb *compatible* version string of this package"""
     description = __doc__
 
-    user_options = []
+    user_options = []  # type: ignore[var-annotated]
     command_name = "deb_version"
 
     def run(self):

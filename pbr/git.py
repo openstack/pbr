@@ -19,7 +19,7 @@ from __future__ import print_function
 from __future__ import unicode_literals
 
 import distutils.errors
-from distutils import log
+from distutils import log  # type: ignore[attr-defined]
 import errno
 import io
 import os

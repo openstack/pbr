@@ -49,7 +49,7 @@ try:
     get_suffixes = importlib.machinery.all_suffixes
 # NOTE(JayF): ModuleNotFoundError only exists in Python 3.6+, not in 2.7
 except ImportError:
-    import imp
+    import imp  # type: ignore[import-not-found]
 
     # NOTE(JayF) imp.get_suffixes returns a list of three-tuples;
     # we need the first value from each tuple.
