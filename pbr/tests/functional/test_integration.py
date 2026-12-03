@@ -210,9 +210,9 @@ class TestInstallWithoutPbr(base.BaseTestCase):
         'integration tests not enabled',
     )
     def test_install_without_pbr(self):
-        # Test easy-install of a thing that depends on a thing using pbr
+        """Test install of a thing that depends on a thing using pbr."""
         tempdir = self.useFixture(fixtures.TempDir()).path
-        # A directory containing sdists of the things we're going to depend on
+        # a directory containing sdists of the things we're going to depend on
         # in using-package.
         dist_dir = os.path.join(tempdir, 'distdir')
         os.mkdir(dist_dir)
@@ -234,10 +234,10 @@ class TestInstallWithoutPbr(base.BaseTestCase):
                     #!/usr/bin/env python
                     import setuptools
                     setuptools.setup(
-                        name = 'pkgTest',
+                        name='pkgTest',
                         # TODO(clarkb) should we use a random prefix to
                         # avoid collisions?
-                        install_requires = ['pkgReq'],
+                        install_requires=['pkgReq'],
                     )
                     """
                 ),
@@ -262,6 +262,10 @@ class TestInstallWithoutPbr(base.BaseTestCase):
                 'pkgReq/__init__.py': "",
                 'pkgReq/__main__.py': textwrap.dedent(
                     """\
+                    # import pbr to ensure it has been installed
+                    # (it's a runtime dep)
+                    import pbr
+
                     print("FakeTest loaded and ran")
                     """
                 ),
@@ -292,7 +296,7 @@ class TestInstallWithoutPbr(base.BaseTestCase):
                 cwd=test_pkg_dir,
                 test_case=self,
             )
-            # Execute code that should only be present if the install worked.
+            # execute code that should only be present if the install worked.
             pbr_fixtures.CapturedSubprocess(
                 'nopbr',
                 [python] + ['-m', 'pkgReq'],
@@ -360,13 +364,12 @@ class TestMarkersPip(base.BaseTestCase):
         temp_dir = self.useFixture(fixtures.TempDir()).path
         repo_dir = os.path.join(temp_dir, 'repo')
         with pbr_fixtures.Venv('markers') as venv:
-            bin_python = venv.python
             os.mkdir(repo_dir)
             for module in self.modules:
                 pbr_fixtures.CapturedSubprocess(
                     'pip-version',
                     [
-                        bin_python,
+                        venv.python,
                         '-m',
                         'pip',
                         'install',
@@ -380,13 +383,13 @@ class TestMarkersPip(base.BaseTestCase):
             # using the latest release?
             for pkg in pkg_dirs:
                 self._run_cmd(
-                    bin_python,
+                    venv.python,
                     ['setup.py', 'sdist', '-d', repo_dir],
                     cwd=pkg_dirs[pkg],
                     allow_fail=False,
                 )
             self._run_cmd(
-                bin_python,
+                venv.python,
                 [
                     '-m',
                     'pip',
@@ -403,7 +406,7 @@ class TestMarkersPip(base.BaseTestCase):
                 allow_fail=False,
             )
             pkgs = self._run_cmd(
-                bin_python,
+                venv.python,
                 ['-m', 'pip', 'freeze'],
                 cwd=venv.path,
                 allow_fail=False,
@@ -424,13 +427,12 @@ class TestLTSSupport(base.BaseTestCase):
     )
     def test_lts_venv_default_versions(self):
         with pbr_fixtures.Venv('setuptools', modules=self.modules) as venv:
-            bin_python = venv.python
             pbr = 'file://%s#egg=pbr' % pbr_fixtures.PBR_ROOT
             # Installing PBR is a reasonable indication that we are not broken
             # on this particular combination of setuptools and pip.
             pbr_fixtures.CapturedSubprocess(
                 'lts-support',
-                [bin_python, '-m', 'pip', 'install', pbr],
+                [venv.python, '-m', 'pip', 'install', pbr],
                 cwd=venv.path,
                 test_case=self,
             )
