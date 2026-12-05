@@ -337,7 +337,7 @@ else:
     ]
 
 
-class TestMarkersPip(base.BaseTestCase):
+class TestLTS(base.BaseTestCase):
 
     scenarios = [
         ('pip-latest', {'modules': ['pip', 'setuptools']})
@@ -348,13 +348,14 @@ class TestMarkersPip(base.BaseTestCase):
         'integration tests not enabled',
     )
     def test_pip_versions(self):
+        """Test installation using different versions of pip, setuptools."""
         pkgs = {
             'test_markers': {
                 'requirements.txt': textwrap.dedent(
                     """\
                     pkg_a; python_version=='1.2'
                     pkg_b; python_version!='1.2'
-                """
+                    """
                 )
             },
             'pkg_a': {},
@@ -363,24 +364,24 @@ class TestMarkersPip(base.BaseTestCase):
         pkg_dirs = self.useFixture(pbr_fixtures.Packages(pkgs)).package_dirs
         temp_dir = self.useFixture(fixtures.TempDir()).path
         repo_dir = os.path.join(temp_dir, 'repo')
-        with pbr_fixtures.Venv('markers') as venv:
+        modules = self.modules + ['wheel', 'build']
+        with pbr_fixtures.Venv('markers', modules=modules) as venv:
             os.mkdir(repo_dir)
-            for module in self.modules:
-                pbr_fixtures.CapturedSubprocess(
-                    'pip-version',
-                    [
-                        venv.python,
-                        '-m',
-                        'pip',
-                        'install',
-                        '--upgrade',
-                        module,
-                    ],
-                    cwd=venv.path,
-                    test_case=self,
-                )
-            # TODO(clarkb) do we need to install PBR from source here to avoid
-            # using the latest release?
+            pbr = 'file://%s#egg=pbr' % pbr_fixtures.PBR_ROOT
+            # Installing PBR is a reasonable indication that we are not broken
+            # on this particular combination of setuptools and pip.
+            self._run_cmd(
+                venv.python,
+                [
+                    '-m',
+                    'pip',
+                    'install',
+                    '--no-build-isolation',
+                    pbr,
+                ],
+                cwd=venv.path,
+                allow_fail=False,
+            )
             for pkg in pkg_dirs:
                 self._run_cmd(
                     venv.python,
@@ -415,24 +416,3 @@ class TestMarkersPip(base.BaseTestCase):
             # installed package may be noramlized to 'pkg-b'. As of March 2024
             # 'pkg_b' is what we get and previously 'pkg-b' was the result.
             self.assertTrue('pkg_b' in pkgs or 'pkg-b' in pkgs)
-
-
-class TestLTSSupport(base.BaseTestCase):
-
-    scenarios = lts_scenarios
-
-    @testtools.skipUnless(
-        os.environ.get('PBR_INTEGRATION', None) == '1',
-        'integration tests not enabled',
-    )
-    def test_lts_venv_default_versions(self):
-        with pbr_fixtures.Venv('setuptools', modules=self.modules) as venv:
-            pbr = 'file://%s#egg=pbr' % pbr_fixtures.PBR_ROOT
-            # Installing PBR is a reasonable indication that we are not broken
-            # on this particular combination of setuptools and pip.
-            pbr_fixtures.CapturedSubprocess(
-                'lts-support',
-                [venv.python, '-m', 'pip', 'install', pbr],
-                cwd=venv.path,
-                test_case=self,
-            )
