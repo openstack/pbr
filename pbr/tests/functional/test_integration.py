@@ -203,8 +203,6 @@ class TestIntegration(base.BaseTestCase):
 
 class TestInstallWithoutPbr(base.BaseTestCase):
 
-    # TODO(clarkb) This test should be reimagined with modern packaging tools
-    # and expectations.
     @testtools.skipUnless(
         os.environ.get('PBR_INTEGRATION', None) == '1',
         'integration tests not enabled',
@@ -216,15 +214,13 @@ class TestInstallWithoutPbr(base.BaseTestCase):
         # in using-package.
         dist_dir = os.path.join(tempdir, 'distdir')
         os.mkdir(dist_dir)
-        self._run_cmd(
-            sys.executable,
-            ('setup.py', 'sdist', '-d', dist_dir),
-            allow_fail=False,
-            cwd=pbr_fixtures.PBR_ROOT,
-        )
-        # testpkg - this requires a pbr-using package
-        test_pkg_dir = os.path.join(tempdir, 'testpkg')
-        os.mkdir(test_pkg_dir)
+
+        venv = pbr_fixtures.Venv('nopbr', ['pip', 'wheel', 'build'])
+        venv.create()
+
+        # create packages
+        #
+        # we have a pbr-less package that depends on a pbr-using package
         pkgs = {
             'pkgTest': {
                 # override setup.py, setup.cfg since we don't want pbr used for
@@ -241,19 +237,19 @@ class TestInstallWithoutPbr(base.BaseTestCase):
                     )
                     """
                 ),
-                'setup.cfg': textwrap.dedent(
-                    """\
-                    [easy_install]
-                    find_links = %s
-                    """
-                    % dist_dir
-                ),
             },
             # We don't need to use PBRVERSION here because we precreate the
             # pbr sdist and point to it with find_links.
             'pkgReq': {
                 # ...but we use the standard setup.py, setup.cfg provided by
                 # the fixture since we do want pbr here, in the dependency
+                'pyproject.toml': textwrap.dedent(
+                    """\
+                    [build-system]
+                    requires = ["pbr"]
+                    build-backend = "pbr.build"
+                    """
+                ),
                 'requirements.txt': textwrap.dedent(
                     """\
                     pbr
@@ -275,41 +271,67 @@ class TestInstallWithoutPbr(base.BaseTestCase):
         test_pkg_dir = pkg_dirs['pkgTest']
         req_pkg_dir = pkg_dirs['pkgReq']
 
+        # build sdist for pbr; we need build isolation here (the default)
+        # since the venv doesn't have setuptools installed
         self._run_cmd(
-            sys.executable,
-            ('setup.py', 'sdist', '-d', dist_dir),
+            venv.python,
+            ('-m', 'build', '-s', '-o', dist_dir, pbr_fixtures.PBR_ROOT),
             allow_fail=False,
-            cwd=req_pkg_dir,
         )
-        # A venv to test within
-        # We install setuptools because we rely on setup.py below.
-        # FIXME(stephenfin): We should not need to pin setuptools
-        # https://github.com/pypa/setuptools/commit/ef4cd2960d75f2d49f40f5495347523be62d20e5
-        with pbr_fixtures.Venv(
-            'nopbr', ['pip', 'wheel', 'setuptools<80']
-        ) as venv:
-            python = venv.python
-            # Install both packages
-            pbr_fixtures.CapturedSubprocess(
-                'nopbr',
-                [python] + ['setup.py', 'install'],
-                cwd=test_pkg_dir,
-                test_case=self,
-            )
-            # execute code that should only be present if the install worked.
-            pbr_fixtures.CapturedSubprocess(
-                'nopbr',
-                [python] + ['-m', 'pkgReq'],
-                cwd=test_pkg_dir,
-                test_case=self,
-            )
-            pbr_cmd = os.path.join(venv.path, 'bin', 'pbr')
-            pbr_fixtures.CapturedSubprocess(
-                'nopbr',
-                [pbr_cmd] + ['freeze'],
-                cwd=test_pkg_dir,
-                test_case=self,
-            )
+
+        # build sdist for our pbr-using dependency package; we need build
+        # isolation here since the venv doesn't have pbr installed (pkgReq
+        # declares pbr as a build dependency in its pyproject.toml)
+        self._run_cmd(
+            venv.python,
+            ('-m', 'build', '-s', '-o', dist_dir, req_pkg_dir),
+            allow_fail=False,
+        )
+
+        # download setuptools into dist_dir so that pip's build isolation
+        # can find it with --no-index
+        self._run_cmd(
+            venv.python,
+            (
+                '-m',
+                'pip',
+                'download',
+                '--no-deps',
+                '-d',
+                dist_dir,
+                'setuptools',
+            ),
+            allow_fail=False,
+        )
+
+        # install both packages using --no-index to avoid network requests
+        # and ensure we are really testing the local version of pbr; pip's
+        # build isolation will install setuptools and pbr (declared in
+        # pkgReq's pyproject.toml) from dist_dir
+        pbr_fixtures.CapturedSubprocess(
+            'nopbr',
+            [
+                venv.python,
+                '-m',
+                'pip',
+                'install',
+                '--no-index',
+                '-f',
+                dist_dir,
+                '.',
+            ],
+            cwd=test_pkg_dir,
+            test_case=self,
+        )
+        # execute code that should only be present if the install worked.
+        pbr_fixtures.CapturedSubprocess(
+            'nopbr',
+            [venv.python, '-m', 'pkgReq'],
+            cwd=test_pkg_dir,
+            test_case=self,
+        )
+
+        venv.delete()
 
 
 # Handle various compatability issues with pip and setuptools versions against
