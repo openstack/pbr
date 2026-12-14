@@ -40,6 +40,7 @@
 
 import glob
 import os
+import platform
 import sys
 import tarfile
 import textwrap
@@ -121,9 +122,6 @@ class TestPEP517Support(base.BaseTestCase):
             )
 
     def test_pep_517_support_pyproject_only(self):
-        if sys.version_info < (3, 11):
-            self.skipTest('pyproject.toml-only builds require Python 3.11+')
-
         pkgs = {
             'testpackage': {
                 # we don't want a setup.cfg or setup.py file: this is pure
@@ -133,7 +131,12 @@ class TestPEP517Support(base.BaseTestCase):
                 'pyproject.toml': textwrap.dedent(
                     '''\
                     [build-system]
-                    requires = ["pbr", "setuptools>=64.0.0"]
+                    requires = [
+                        "pbr",
+                        # Keep the unsupported-version test usable on Python 2.7.
+                        "setuptools>=36.6.0; python_version < '3.11'",
+                        "setuptools>=64.0.0; python_version >= '3.11'",
+                    ]
                     build-backend = "pbr.build"
 
                     [project]
@@ -160,12 +163,23 @@ class TestPEP517Support(base.BaseTestCase):
 
         # By default, build creates an sdist and then builds a wheel from it.
         with pbr_fixtures.Venv('PEP517-pyproject-only') as venv:
-            self._run_cmd(
+            _, stderr, returncode = self._run_cmd(
                 venv.python,
                 ('-m', 'build', '--no-isolation', '.'),
-                allow_fail=False,
+                allow_fail=sys.version_info < (3, 11),
                 cwd=project_dir,
             )
+        if sys.version_info < (3, 11):
+            self.assertNotEqual(0, returncode)
+            self.assertIn(
+                'This project only ships a pyproject.toml file, but you are '
+                'using Python %s. pbr requires Python 3.11 or greater to '
+                'build pyproject.toml-only projects'
+                % platform.python_version(),
+                stderr,
+            )
+            return
+
         sdist = glob.glob('dist/*.tar.gz')[0]
         with tarfile.open(sdist) as archive:
             self.assertIn(
