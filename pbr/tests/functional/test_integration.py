@@ -340,29 +340,29 @@ class TestInstallWithoutPbr(base.BaseTestCase):
 # TODO(clarkb) add other distros like EL9 and EL10
 if sys.version_info[0:3] < (3, 10, 0):
     lts_scenarios = [
-        ('Bionic', {'modules': ['pip==9.0.1', 'setuptools==39.0.1']}),
-        ('Stretch', {'modules': ['pip==9.0.1', 'setuptools==33.1.1']}),
-        ('EL8', {'modules': ['pip==9.0.3', 'setuptools==39.2.0']}),
-        ('Buster', {'modules': ['pip==18.1', 'setuptools==40.8.0']}),
-        ('Focal', {'modules': ['pip==20.0.2', 'setuptools==45.2.0']}),
+        ('Bionic', {'pip': '9.0.1', 'setuptools': '39.0.1'}),
+        ('Stretch', {'pip': '9.0.1', 'setuptools': '33.1.1'}),
+        ('EL8', {'pip': '9.0.3', 'setuptools': '39.2.0'}),
+        ('Buster', {'pip': '18.1', 'setuptools': '40.8.0'}),
+        ('Focal', {'pip': '20.0.2', 'setuptools': '45.2.0'}),
     ]
 elif sys.version_info[0:3] < (3, 12, 0):
     lts_scenarios = [
-        ('Bullseye', {'modules': ['pip==20.3.4', 'setuptools==52.0.0']}),
-        ('Bookworm', {'modules': ['pip==23.0.1', 'setuptools==66.1.1']}),
-        ('Focal', {'modules': ['pip==20.0.2', 'setuptools==45.2.0']}),
-        ('Jammy', {'modules': ['pip==22.0.2', 'setuptools==59.6.0']}),
+        ('Bullseye', {'pip': '20.3.4', 'setuptools': '52.0.0'}),
+        ('Bookworm', {'pip': '23.0.1', 'setuptools': '66.1.1'}),
+        ('Focal', {'pip': '20.0.2', 'setuptools': '45.2.0'}),
+        ('Jammy', {'pip': '22.0.2', 'setuptools': '59.6.0'}),
     ]
 else:
     lts_scenarios = [
-        ('Noble', {'modules': ['pip==24.0.0', 'setuptools==68.1.2']}),
+        ('Noble', {'pip': '24.0.0', 'setuptools': '68.1.2'}),
     ]
 
 
 class TestLTS(base.BaseTestCase):
 
     scenarios = [
-        ('pip-latest', {'modules': ['pip', 'setuptools']})
+        ('pip-latest', {'pip': None, 'setuptools': None}),
     ] + lts_scenarios
 
     @testtools.skipUnless(
@@ -386,7 +386,20 @@ class TestLTS(base.BaseTestCase):
         pkg_dirs = self.useFixture(pbr_fixtures.Packages(pkgs)).package_dirs
         temp_dir = self.useFixture(fixtures.TempDir()).path
         repo_dir = os.path.join(temp_dir, 'repo')
-        modules = self.modules + ['wheel', 'build']
+
+        modules = [
+            'pip' if self.pip is None else 'pip==%s' % self.pip,
+            (
+                'setuptools'
+                if self.setuptools is None
+                else 'setuptools==%s' % self.setuptools
+            ),
+            'wheel',
+            'build',
+            # we install pbr separately to ensure that we are testing pbr
+            # itself with the versions of pip and setuptools installed here
+        ]
+
         with pbr_fixtures.Venv('markers', modules=modules) as venv:
             os.mkdir(repo_dir)
             pbr = 'file://%s#egg=pbr' % pbr_fixtures.PBR_ROOT
@@ -407,7 +420,15 @@ class TestLTS(base.BaseTestCase):
             for pkg in pkg_dirs:
                 self._run_cmd(
                     venv.python,
-                    ['setup.py', 'sdist', '-d', repo_dir],
+                    [
+                        '-m',
+                        'build',
+                        '-s',
+                        '--no-isolation',
+                        '-o',
+                        repo_dir,
+                        '.',
+                    ],
                     cwd=pkg_dirs[pkg],
                     allow_fail=False,
                 )
@@ -417,6 +438,8 @@ class TestLTS(base.BaseTestCase):
                     '-m',
                     'pip',
                     'install',
+                    # we use no-index to avoid network requests and ensure we are
+                    # really testing the local version of pbr
                     '--no-index',
                     # With --no-index above we can't install deps for isolated
                     # builds. Just rely on the existing installs for now.
@@ -428,6 +451,9 @@ class TestLTS(base.BaseTestCase):
                 cwd=venv.path,
                 allow_fail=False,
             )
+
+            # confirm that dependencies were installed along with the package
+            # itself
             pkgs = self._run_cmd(
                 venv.python,
                 ['-m', 'pip', 'freeze'],
